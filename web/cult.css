@@ -49,6 +49,13 @@ a:hover .sw .ko,button:hover .sw .ko{opacity:1;transform:none}
 .slate{display:flex;justify-content:space-between;align-items:center;padding:16px 0;color:var(--mute)}
 .slate .cap{color:var(--mute)}
 
+/* 작업실 장면 */
+.desk-band{position:relative;border-bottom:1px solid var(--line);background:#0b0907;overflow:hidden}
+.desk-band img{width:100%;height:auto;max-height:92svh;object-fit:cover;object-position:center 40%}
+.desk-band::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(11,9,7,.55),transparent 18%,transparent 78%,rgba(11,9,7,.7))}
+.desk-cap{position:absolute;left:var(--edge);right:var(--edge);bottom:14px;z-index:1;display:flex;justify-content:space-between;gap:16px;color:var(--cream2)}
+@media (max-width:640px){.desk-band img{aspect-ratio:4/3.4;object-position:30% 50%}.desk-cap .cap:last-child{display:none}}
+
 /* 1. 히어로 */
 .hero{min-height:calc(100svh - 65px);display:grid;grid-template-rows:auto 1fr auto}
 .hero-in{display:grid;grid-template-columns:1.05fr 1fr;align-items:center;gap:30px;padding:2vh 0}
