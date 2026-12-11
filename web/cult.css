@@ -97,7 +97,8 @@ a:hover .sw .ko,button:hover .sw .ko{opacity:1;transform:none}
 .doctrine{display:grid;grid-template-columns:1.1fr 1fr;gap:clamp(30px,6vw,90px);padding:clamp(60px,10vh,110px) 0}
 .doctrine h2{margin:0;font-size:clamp(60px,8vw,132px)}
 .doctrine .body p{margin:0 0 18px;font-size:17px;line-height:1.85;color:var(--cream)}
-.doctrine .body p:last-child{color:var(--cream2)}
+.doctrine .body .lead{font-size:clamp(20px,1.8vw,26px);font-weight:800;line-height:1.5}
+.doctrine .body .quote{margin-top:6px;font-size:clamp(19px,1.6vw,23px);font-weight:800;line-height:1.55;color:var(--orange)}
 .doctrine .sign{margin-top:28px;display:flex;align-items:center;gap:14px}
 .doctrine .sign b{font-family:var(--disp);font-size:24px;letter-spacing:.04em}
 
