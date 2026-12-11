@@ -35,11 +35,11 @@ img{display:block;max-width:100%}
 .rec i{width:7px;height:7px;border-radius:50%;background:var(--orange);animation:blink 1.2s steps(1) infinite}
 @keyframes blink{50%{opacity:.2}}
 .nav{justify-self:end;display:flex;align-items:center;gap:clamp(14px,2vw,30px)}
-.nav a{font-family:var(--disp);font-size:18px;letter-spacing:.03em;text-transform:uppercase}
+.nav a{display:inline-flex;align-items:center;padding:14px 4px 22px;margin:-14px -4px -22px;font-family:var(--disp);font-size:18px;letter-spacing:.03em;text-transform:uppercase}
 .nav a:hover{color:var(--orange)}
 .nav .count{display:inline-grid;place-items:center;min-width:24px;height:26px;margin-left:8px;background:var(--orange);color:var(--bg);font-size:15px}
 .sw{display:inline-grid}
-.sw>span{grid-area:1/1;transition:opacity .25s,transform .3s cubic-bezier(.2,.7,.2,1);white-space:nowrap}
+.sw>span{pointer-events:none;grid-area:1/1;transition:opacity .25s,transform .3s cubic-bezier(.2,.7,.2,1);white-space:nowrap}
 .sw .ko{opacity:0;transform:translateY(60%);font-family:Pretendard;font-weight:800;font-size:.82em;letter-spacing:0;align-self:center}
 a:hover .sw .en,button:hover .sw .en{opacity:0;transform:translateY(-60%)}
 a:hover .sw .ko,button:hover .sw .ko{opacity:1;transform:none}
