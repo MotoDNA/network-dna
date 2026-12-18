@@ -24,7 +24,8 @@ var CLIENT_COLS = [
   ['pay.depAmt','계약금'],['pay.depDate','계약금 입금일'],['pay.balAmt','잔금'],['pay.balDate','잔금 입금일'],['pay.taxDate','세금계산서 발행일'],['pay.etc','입금 메모'],
   ['domain.name','도메인'],['domain.registrar','도메인 등록업체'],['domain.owner','도메인 명의'],['domain.regDate','도메인 등록일'],['domain.expDate','도메인 만료일'],['domain.cost','도메인 비용'],
   ['site.url','사이트 주소'],['site.repo','저장소'],['site.host','호스팅'],['site.materials','자료'],['site.draft','시안'],['site.open','오픈일'],['site.warrantyEnd','하자보수 종료일'],['site.careEnd','관리 종료일'],
-  ['memo','메모'],['createdAt','등록일']
+  ['memo','메모'],['createdAt','등록일'],
+  ['pay.vat','부가세'],['cost.domain','도메인 원가'],['cost.other','기타 원가'],['cost.memo','원가 메모']
 ];
 var TODO_COLS  = [['cid','업체 고유번호'],['cname','업체명(참고)'],['t','할 일'],['done','완료'],['due','마감일']];
 var LEAD_COLS  = [['id','고유번호'],['date','날짜'],['name','이름'],['contact','연락처'],['source','유입경로'],['need','필요한 것'],['status','상태'],['memo','메모'],['clientId','연결 업체']];
