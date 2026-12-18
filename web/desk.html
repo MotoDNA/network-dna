@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>업무 대시보드 · DNA Labs</title>
-<!-- 대표 전용 업무 화면입니다. 고객 자료는 이 파일에도 서버에도 없고, 쓰는 기기 안에만 저장됩니다. -->
+<!-- 대표 전용 업무 화면입니다. 고객 자료는 이 파일에 없습니다. 기기 안에 저장되고, 구글 시트 연동을 켜면 대표 본인의 구글 시트에도 저장됩니다. -->
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="manifest" href="/desk.webmanifest">
@@ -209,9 +209,36 @@ function norm(d){const b=blank();d=Object.assign(b,d||{});
 let D=blank(),tab='home',filt='진행 중',saveT=null,memOnly=false;
 function load(){try{const s=localStorage.getItem(KEY);if(s)D=norm(JSON.parse(s))}catch(e){memOnly=true}}
 function save(now){clearTimeout(saveT);const run=()=>{D.updatedAt=new Date().toISOString();
-  try{localStorage.setItem(KEY,JSON.stringify(D));$('#saved').textContent='이 기기에 저장됨'}catch(e){$('#saved').textContent='저장 실패 — 백업을 내보내 주세요'}};
+  try{localStorage.setItem(KEY,JSON.stringify(D));$('#saved').textContent=synced()?'시트에 저장 중…':'이 기기에 저장됨'}catch(e){$('#saved').textContent='저장 실패 — 백업을 내보내 주세요'}
+  if(synced()){S.dirty=true;sSave();clearTimeout(pushT);pushT=setTimeout(push,1200)}};
   if(now)run();else{$('#saved').textContent='저장 중…';saveT=setTimeout(run,500)}}
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2400)}
+
+/* ───── 구글 시트 연동 ─────
+   대표 본인의 구글 시트(Apps Script 웹 앱)에 자료를 저장해 휴대폰·컴퓨터가 같은 자료를 봅니다.
+   주소와 열쇠는 이 기기에만 저장합니다(백업 파일에는 들어가지 않음). 잠금 번호는 시트로 보내지 않습니다.
+   ver 는 시트 내용의 지문입니다. 시트가 내 기기가 마지막으로 본 내용과 다르면 덮어쓰지 않고 시트 내용을 먼저 받아 옵니다. */
+const SKEY='dnadesk.sync';
+let S={url:'',key:'',ver:'',dirty:false},pushT=null,busy=false;
+try{Object.assign(S,JSON.parse(localStorage.getItem(SKEY)||'{}'))}catch(e){}
+function sSave(){try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){}}
+function synced(){return!!(S.url&&S.key)}
+function stat(m){$('#saved').textContent=m}
+async function call(fn,extra){const r=await fetch(S.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({key:S.key,fn},extra||{}))});return r.json()}
+function editing(){const a=document.activeElement;return!$('#sheet').hidden||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))}
+function adopt(data,ver){const pin=D.pin;D=norm(data);D.pin=pin;S.ver=ver;S.dirty=false;sSave();try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}}
+function failMsg(e){return e==='bad_key'?'시트 열쇠가 맞지 않습니다':'시트 연결 안 됨 · 이 기기에만 저장됨'}
+async function pull(force){if(!synced()||busy)return;if(S.dirty&&S.ver)return push();if(!force&&editing())return;
+  busy=true;try{const j=await call('get');if(!j.ok)throw j.err;
+    if(!S.ver&&!j.data.clients.length&&D.clients.length){S.ver=j.ver;S.dirty=true;sSave();busy=false;return push()}
+    if(j.ver!==S.ver){adopt(j.data,j.ver);if(!editing())render()}
+    stat('시트와 맞춤')}catch(e){stat(failMsg(e))}finally{busy=false}}
+async function push(){if(!synced())return;if(!S.ver)return pull(true);if(busy){clearTimeout(pushT);pushT=setTimeout(push,1500);return}
+  busy=true;stat('시트에 저장 중…');
+  try{const d=JSON.parse(JSON.stringify(D));delete d.pin;const j=await call('put',{data:d,base:S.ver});
+    if(j.ok){S.ver=j.ver;S.dirty=false;sSave();stat('시트에 저장됨')}
+    else if(j.err==='conflict'){adopt(j.data,j.ver);if(cur){const id=cur.id;cur=D.clients.find(c=>c.id===id)||null;if(cur)openClient(id);else closeSheet()}else render();toast('다른 기기나 시트에서 바뀐 내용이 있어 새로 불러왔습니다. 방금 고친 곳을 다시 확인해 주세요');stat('시트와 맞춤')}
+    else throw j.err}catch(e){stat(failMsg(e))}finally{busy=false}}
 
 /* ───── 돈 계산 ─────
    계약 금액(공급가액)에 부가세 10%를 더한 금액을 계약금·잔금 절반씩으로 봅니다.
@@ -321,8 +348,13 @@ function mkt(){const ch={};const bump=(s,k,n=1)=>{s=s||'미분류';ch[s]=ch[s]||
   <section class="sec"><h2>홍보 할 일<span class="sp"></span><button class="btn sm pri" data-act="addMt">+ 추가</button></h2><div class="card">
     ${D.mtasks.map((t,i)=>`<div class="todo ${t.done?'done':''}"><input type="checkbox" data-mt="${i}" ${t.done?'checked':''}><input type="text" data-mtt="${i}" value="${esc(t.t)}" placeholder="할 일"><button class="x" data-mtx="${i}" aria-label="삭제">×</button></div>`).join('')||'<div class="empty" style="padding:10px">홍보 관련 할 일을 적어 두세요.</div>'}</div></section>`}
 
-function setV(){return`<section class="sec" style="margin-top:4px"><h2>자료 백업</h2><div class="card">
-    <p class="hint" style="margin-top:0">자료는 <b>이 기기 안에만</b> 저장됩니다. 서버로 보내지 않습니다. 휴대폰과 컴퓨터에서 같이 보려면 한쪽에서 내보낸 파일을 다른 쪽에서 가져오면 됩니다. 브라우저 기록을 지우면 자료도 지워지니 가끔 백업해 주세요.</p>
+function setV(){return`<section class="sec" style="margin-top:4px"><h2>구글 시트 연동</h2><div class="card">
+    <p class="hint" style="margin-top:0">${synced()?'<b>연결돼 있습니다.</b> 고친 내용은 몇 초 안에 구글 시트에 저장되고, 다른 기기에서 열면 같은 자료가 보입니다.':'구글 시트에 연결하면 휴대폰·컴퓨터 어디서 열어도 같은 자료가 보입니다. 시트의 웹 앱 주소와 열쇠를 넣어 주세요.'}</p>
+    <div style="display:grid;gap:8px;margin-top:10px"><input id="syncUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(S.url)}" style="height:40px;border-radius:10px;border:1px solid var(--line);padding:0 12px">
+    <input id="syncKey" type="password" placeholder="연결 열쇠" value="${esc(S.key)}" style="height:40px;border-radius:10px;border:1px solid var(--line);padding:0 12px"></div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><button class="btn pri" data-act="syncOn">${synced()?'다시 연결':'연결하기'}</button>${synced()?'<button class="btn" data-act="syncNow">지금 맞추기</button><button class="btn red" data-act="syncOff">연결 끊기</button>':''}</div></div></section>
+  <section class="sec"><h2>자료 백업</h2><div class="card">
+    <p class="hint" style="margin-top:0">${synced()?'자료는 이 기기와 구글 시트에 함께 저장됩니다. 백업 파일은 만일을 위한 예비본입니다.':'자료는 <b>이 기기 안에만</b> 저장됩니다. 휴대폰과 컴퓨터에서 같이 보려면 위의 구글 시트 연동을 켜거나, 한쪽에서 내보낸 파일을 다른 쪽에서 가져오면 됩니다. 브라우저 기록을 지우면 자료도 지워지니 가끔 백업해 주세요.'}</p>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="btn pri" data-act="export">백업 내보내기</button><button class="btn" data-act="import">백업 가져오기</button><button class="btn" data-act="csv">엑셀용 CSV 내보내기</button></div>
     <input type="file" id="file" accept=".json,application/json" hidden>
     <p class="hint">마지막 저장: ${D.updatedAt?esc(new Date(D.updatedAt).toLocaleString('ko-KR')):'없음'} · 업체 ${D.clients.length}곳 · 상담 ${D.leads.length}건</p></div></section>
@@ -332,7 +364,7 @@ function setV(){return`<section class="sec" style="margin-top:4px"><h2>자료 �
   <section class="sec"><h2>바로가기 링크<span class="sp"></span><button class="btn sm pri" data-act="addLink">+ 추가</button></h2><div class="card">
     ${D.links.map((l,i)=>`<div class="todo"><input type="text" data-ln="${i}" value="${esc(l.name)}" placeholder="이름" style="flex:.6"><input type="text" data-lu="${i}" value="${esc(l.url)}" placeholder="https://" inputmode="url"><button class="x" data-lx="${i}" aria-label="삭제">×</button></div>`).join('')||'<div class="empty" style="padding:10px">자주 여는 주소(견적·계약 관리, 수정요청 등)를 넣어 두면 홈 화면에 나옵니다.</div>'}</div></section>
   <section class="sec"><h2>홈 화면에 설치</h2><div class="card"><p class="hint" style="margin-top:0"><b>갤럭시(크롬)</b>: 오른쪽 위 ⋮ → "홈 화면에 추가" 또는 "앱 설치".<br><b>아이폰(사파리)</b>: 공유 버튼 → "홈 화면에 추가".<br><b>컴퓨터(크롬)</b>: 주소창 오른쪽 설치 아이콘.</p></div></section>
-  <section class="sec"><h2>전체 삭제</h2><div class="card"><button class="btn red" data-act="wipe">이 기기의 자료 모두 지우기</button><p class="hint">두 번 눌러야 지워집니다. 먼저 백업을 내보내 주세요.</p></div></section>`}
+  <section class="sec"><h2>전체 삭제</h2><div class="card"><button class="btn red" data-act="wipe">이 기기의 자료 모두 지우기</button><p class="hint">두 번 눌러야 지워집니다. 먼저 백업을 내보내 주세요.${synced()?' 구글 시트 연결은 먼저 끊기고, 시트의 자료는 그대로 남습니다.':''}</p></div></section>`}
 
 /* ───── 업체 상세 ───── */
 let cur=null;
@@ -382,7 +414,11 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-tab],[data
   else if(a==='csv')dl('dnalabs-clients-'+today()+'.csv','﻿'+csv(),'text/csv');
   else if(a==='setPin'){const p=$('#newPin').value.trim();if(!/^\d{4,12}$/.test(p)){toast('숫자 4자리 이상으로 정해 주세요');return}hash(p).then(h=>{D.pin=h;save(true);render();toast('잠금 번호를 저장했습니다')})}
   else if(a==='clrPin'){if(twice('cp')){D.pin=null;save(true);render()}}
-  else if(a==='wipe'){if(twice('wipe','한 번 더 누르면 모두 지워집니다')){D=blank();save(true);render();toast('모두 지웠습니다')}}
+  else if(a==='wipe'){if(twice('wipe','한 번 더 누르면 모두 지워집니다')){S={url:'',key:'',ver:'',dirty:false};sSave();D=blank();save(true);render();toast('모두 지웠습니다')}}
+  else if(a==='syncOn'){const u=$('#syncUrl').value.trim(),k=$('#syncKey').value.trim();if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)){toast('웹 앱 주소는 https://script.google.com/macros/s/…/exec 모양이어야 합니다');return}if(!k){toast('연결 열쇠를 넣어 주세요');return}
+    S={url:u,key:k,ver:'',dirty:false};sSave();stat('시트 연결 중…');pull(true).then(()=>{render();if(S.ver)toast('구글 시트에 연결했습니다 · 업체 '+D.clients.length+'곳')})}
+  else if(a==='syncNow'){pull(true)}
+  else if(a==='syncOff'){if(twice('so','한 번 더 누르면 시트 연결을 끊습니다. 자료는 이 기기에 남습니다')){S={url:'',key:'',ver:'',dirty:false};sSave();render();stat('이 기기에 저장됨')}}
 });
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   if(d.p&&cur){set(cur,d.p,t.value);if(d.p==='name')$('#shT').textContent=t.value||'새 업체';
@@ -413,7 +449,12 @@ async function hash(p){const b=await crypto.subtle.digest('SHA-256',new TextEnco
 
 /* ───── 시작 ───── */
 load();
-function start(){$('#lock').hidden=true;$('#saved').textContent=memOnly?'저장소를 쓸 수 없는 브라우저입니다':(D.updatedAt?'이 기기에 저장됨':'');render()}
+function start(){$('#lock').hidden=true;$('#saved').textContent=memOnly?'저장소를 쓸 수 없는 브라우저입니다':(D.updatedAt?'이 기기에 저장됨':'');render();
+  /* 연결 링크(#sync=주소&k=열쇠)로 열면 한 번에 연결합니다 */
+  const h=new URLSearchParams(location.hash.slice(1));if(h.get('sync')&&h.get('k')){S={url:h.get('sync'),key:h.get('k'),ver:'',dirty:false};sSave();history.replaceState(null,'',location.pathname)}
+  if(synced()){stat('시트에서 불러오는 중…');pull(true)}
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull()});
+  setInterval(()=>{if(document.visibilityState==='visible')pull()},60000)}
 if(D.pin){$('#lock').hidden=false;const go=async()=>{if(await hash($('#pin').value.trim())===D.pin)start();else{$('#pinErr').textContent='번호가 맞지 않습니다';$('#pin').value=''}};
   $('#pinGo').onclick=go;$('#pin').addEventListener('keydown',e=>{if(e.key==='Enter')go()});tabsUI()}else start();
 let dp=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;$('#install').hidden=false});
